@@ -1,0 +1,97 @@
+roles/
+  node_exporter/  
+      defaults/
+        main.yml
+      tasks/
+        main.yml
+      templates/
+        node_exporter.service.j2
+      handlers/
+        main.yml
+
+
+node_exporter_version: “1.7.0”
+node_exporter_port: 9100
+node_exporter_user: “node_exporter”
+node_exporter__install_dir: “/usr/local/bin”
+node_exporter_tmp_dir: “/tmp”
+
+name: Create node_exported system user  (no login)
+ansible.builtin/user:
+	name: “{{ node_exporter_user }}’
+	system: true
+	create_home: false
+	shell: usr/sbin/nologin
+name: Set node_exporter download facts
+ansible.builtin.set_fact:
+node_exporter_arch: "linux-amd64"
+    node_exporter_tarball: "node_exporter-{{ node_exporter_version }}.{{ node_exporter_arch }}.tar.gz"
+    node_exporter_url: "https://github.com/prometheus/node_exporter/releases/download/v{{ node_exporter_version }}/node_exporter-{{ node_exporter_version }}.{{ node_exporter_arch }}.tar.gz"
+    node_exporter_tar_path: "{{ node_exporter_tmp_dir }}/node_exporter-{{ node_exporter_version }}.tar.gz"
+    node_exporter_extract_dir: "{{ node_exporter_tmp_dir }}/node_exporter-{{ node_exporter_version }}"
+
+name: Download node_exporter tarball
+ansible.builtin.get_url: 
+	url: “{{ node_exporter_url }}”
+dest: “{{ node_exporter_tar_path }}”
+mode: “0644”
+
+name: create extraction directory
+ansible.builtin.file:
+	path: “{{ node_exporter_extract_dir }}”
+	state: directory
+	mode: “0755”
+name: Extract node_exporter
+ansible.builtin.unarchive:
+src: "{{ node_exporter_tar_path }}"
+    	dest: "{{ node_exporter_extract_dir }}"
+    	remote_src: true
+	extra_opts: [--strip-components=1]
+  changed_when: false
+
+name: Install node_exporter binary to /usr/local/bin
+ansible.builtin.copy:
+    	src: "{{ node_exporter_extract_dir }}/node_exporter"
+    	dest: "{{ node_exporter_install_dir }}/node_exporter"
+    	owner: "{{ node_exporter_user }}"
+    	group: "{{ node_exporter_user }}"
+    	mode: "0755"
+    	remote_src: true
+  notify: Restart node_exporter
+
+name: Install systemd service file
+ansible.builtin.template:
+    	src: node_exporter.service.j2
+    	dest: /etc/systemd/system/node_exporter.service
+   	 mode: "0644"
+  notify:
+    	- Reload systemd
+  	  - Restart node_exporter
+
+- name: Enable and start node_exporter service
+  ansible.builtin.systemd:
+    name: node_exporter
+    enabled: true
+    state: started
+    daemon_reload: true
+
+    
+	
+
+
+Name: Download Prometheus Node Exporter
+ansible.builtin.unarchive:
+src: 
+dest: /opt
+remote_src: yes
+
+Name: Copy Systemd service file
+Ansible.builtin.template:
+src: node-exporter.service
+dest: /usr/local/bin/
+
+Name: start exporter
+Ansible.builin.template:
+Name: node-exporter
+Enable: true
+Daemon_reload; true
